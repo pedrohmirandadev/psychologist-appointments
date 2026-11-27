@@ -25,6 +25,7 @@ Until the variables and token below exist, CI/CD still runs the checks on every 
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable (anon) key |
    | `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret (service role) key. Server-only: never prefix it with `NEXT_PUBLIC_` |
    | `NEXT_PUBLIC_APP_URL` | The production URL, for example `https://agenda.example.com` |
+   | `INTAKE_WEBHOOK_SECRET` | Shared secret for the patient form integration (`openssl rand -hex 32`). The form project needs the same value as `APPOINTMENTS_INTAKE_SECRET` |
 
    Use a separate Supabase project for previews if you don't want preview deployments to read production data.
 

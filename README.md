@@ -69,6 +69,18 @@ GitHub Actions runs lint, type-check, tests and a production build on every push
 - Shared building blocks are in `src/components/ui`: `PageHeader`, `Card`, `StatStrip`, `StatusBadge`, `Field`, `Notice`, `EmptyState`, `Segmented`, `Dialog` and `Toast`. Prefer them over one-off markup so pages stay consistent.
 - The theme follows the operating system until the person picks one; the choice is stored in a cookie and `localStorage` and applied before first paint.
 
+## Patient intake form integration
+
+The patient form (repository `psychologist-form`, deployed as `sulamita-form`) sends each submitted "Termo de Compromisso" to `POST /api/intake` before it e-mails the PDF to the clinic.
+
+- The endpoint creates the client in `/clients`, or updates the existing one. It matches on CPF, or, without a valid CPF, only on the exact same name and birth date. Resubmitting the form never creates a duplicate.
+- Name, CPF, birth date, phone, e-mail, address and emergency contact go to their columns. RG, profession, financial responsible and medications go to a delimited block in the client notes (`[Ficha do formulário]`). A new submission replaces that block, and the clinic's own notes are kept.
+- Clients created this way show a "Ficha recebida" tag in the directory.
+- Requests must carry `Authorization: Bearer <INTAKE_WEBHOOK_SECRET>`. Without the variable the endpoint answers 503, and a wrong secret gets 401. The form never needs the Supabase service key.
+- The form's e-mail says whether the client was created, updated or needs to be added by hand. If this system is unavailable, the patient still sees success and the e-mail is still sent.
+
+Configuration: set `INTAKE_WEBHOOK_SECRET` here, and in the form's Vercel project set `APPOINTMENTS_INTAKE_URL` (`https://<this app>/api/intake`) and `APPOINTMENTS_INTAKE_SECRET` to the same secret.
+
 ## Spreadsheet workflows
 
 - `/imports` contains the original agenda text, reviewed sessions, conflicts, and preserved notes. All non-empty source cells (including formulas and comments) are archived in an admin-only audit download. The original workbook is never modified.

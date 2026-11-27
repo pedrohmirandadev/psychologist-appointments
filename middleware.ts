@@ -26,5 +26,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // The intake webhook authenticates with its own secret, not a user session.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/intake).*)'],
 };

@@ -16,6 +16,7 @@ import { Tag } from '@/components/ui/status-badge';
 import { formatCurrency } from '@/lib/format';
 import { ClientForm } from './client-form';
 import { filterClients } from '../search';
+import { hasIntakeNotes } from '@/features/intake/notes';
 import type { Client } from '../types';
 
 export function ClientDirectory({ clients, locale }: { clients: Client[]; locale: 'pt-BR' | 'en-US' }) {
@@ -66,6 +67,7 @@ export function ClientDirectory({ clients, locale }: { clients: Client[]; locale
                         <span className="flex flex-wrap gap-1.5 pt-0.5">
                           {client.cpf ? <span className="text-xs text-muted">CPF ···{client.cpf.slice(-4)}</span> : <span className="text-xs text-muted">{pt ? 'Cadastro simples' : 'Simple record'}</span>}
                           {client.invoice_required && <Tag>{pt ? 'Pede NF' : 'Needs invoice'}</Tag>}
+                          {hasIntakeNotes(client.notes) && <Tag className="bg-primary/10 text-accent">{pt ? 'Ficha recebida' : 'Intake form'}</Tag>}
                         </span>
                       </span>
                     </span>
