@@ -8,3 +8,5 @@ node_modules
 coverage
 .vercel
 supabase/.temp
+.env*
+!.env.example

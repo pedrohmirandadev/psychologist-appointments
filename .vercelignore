@@ -1,0 +1,5 @@
+# Never upload local secrets or build artifacts from CLI deploys.
+.env*
+!.env.example
+.next
+coverage
