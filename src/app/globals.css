@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/* The app theme is class-based (`html.dark`), not tied to the OS media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Visão Sistêmica tokens.
+ * Values are HSL triplets so they work both through the Tailwind color utilities
+ * below and through `hsl(var(--token) / alpha)` in inline styles (charts, calendar).
+ * Palette is drawn from the clinic logo: deep ink, petrol teal and sea-glass green.
+ */
+:root {
+  color-scheme: light;
+  --background: 180 16% 96%;      /* mist */
+  --foreground: 198 46% 15%;      /* ink */
+  --surface: 0 0% 100%;           /* paper */
+  --surface-raised: 180 19% 95%;
+  --surface-muted: 185 17% 91%;
+  --border: 187 15% 87%;          /* line */
+  --border-strong: 190 13% 76%;
+  --muted: 196 13% 40%;
+  --primary: 186 60% 28%;         /* petrol */
+  --primary-foreground: 0 0% 100%;
+  --accent: 186 60% 25%;
+  --sage: 154 28% 47%;            /* sea glass */
+  --focus: 186 62% 34%;
+  --danger: 0 62% 44%;
+  --danger-foreground: 0 0% 100%;
+  --brand-panel: 194 52% 15%;
+
+  --status-pending-bg: 40 85% 93%;
+  --status-pending-border: 38 70% 76%;
+  --status-pending-text: 30 75% 25%;
+  --status-pending-dot: 36 88% 45%;
+  --status-approved-bg: 154 42% 92%;
+  --status-approved-border: 154 30% 72%;
+  --status-approved-text: 158 55% 21%;
+  --status-approved-dot: 154 42% 39%;
+  --status-rejected-bg: 0 75% 96%;
+  --status-rejected-border: 0 58% 82%;
+  --status-rejected-text: 0 60% 33%;
+  --status-rejected-dot: 0 65% 50%;
+  --status-completed-bg: 205 62% 94%;
+  --status-completed-border: 205 45% 79%;
+  --status-completed-text: 208 55% 27%;
+  --status-completed-dot: 205 60% 45%;
+  --status-cancelled-bg: 200 14% 93%;
+  --status-cancelled-border: 200 10% 80%;
+  --status-cancelled-text: 200 12% 33%;
+  --status-cancelled-dot: 200 8% 56%;
+}
+
+html.dark {
+  color-scheme: dark;
+  --background: 199 38% 8%;
+  --foreground: 192 22% 91%;
+  --surface: 198 36% 11%;
+  --surface-raised: 197 34% 14%;
+  --surface-muted: 198 32% 18%;
+  --border: 197 30% 20%;
+  --border-strong: 197 24% 30%;
+  --muted: 195 13% 64%;
+  --primary: 176 42% 54%;
+  --primary-foreground: 190 60% 8%;
+  --accent: 176 46% 63%;
+  --sage: 154 32% 56%;
+  --focus: 176 52% 60%;
+  --danger: 0 68% 60%;
+  --danger-foreground: 0 0% 100%;
+  --brand-panel: 196 48% 12%;
+
+  --status-pending-bg: 36 48% 15%;
+  --status-pending-border: 36 50% 33%;
+  --status-pending-text: 40 85% 80%;
+  --status-pending-dot: 38 85% 60%;
+  --status-approved-bg: 156 34% 14%;
+  --status-approved-border: 156 28% 31%;
+  --status-approved-text: 150 45% 79%;
+  --status-approved-dot: 154 45% 55%;
+  --status-rejected-bg: 0 34% 16%;
+  --status-rejected-border: 0 38% 35%;
+  --status-rejected-text: 0 75% 85%;
+  --status-rejected-dot: 0 70% 62%;
+  --status-completed-bg: 207 40% 16%;
+  --status-completed-border: 207 34% 35%;
+  --status-completed-text: 205 70% 83%;
+  --status-completed-dot: 205 65% 62%;
+  --status-cancelled-bg: 200 14% 16%;
+  --status-cancelled-border: 200 10% 31%;
+  --status-cancelled-text: 200 12% 76%;
+  --status-cancelled-dot: 200 8% 56%;
+}
+
+@theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-heading), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.35rem;
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-surface: hsl(var(--surface));
+  --color-raised: hsl(var(--surface-raised));
+  --color-sunken: hsl(var(--surface-muted));
+  --color-line: hsl(var(--border));
+  --color-line-strong: hsl(var(--border-strong));
+  --color-muted: hsl(var(--muted));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-sage: hsl(var(--sage));
+  --color-focus: hsl(var(--focus));
+  --color-danger: hsl(var(--danger));
+  --color-danger-foreground: hsl(var(--danger-foreground));
+  --color-brand-panel: hsl(var(--brand-panel));
+}
+
+@layer base {
+  *, ::before, ::after { border-color: hsl(var(--border)); }
+  html { min-width: 320px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    color: hsl(var(--foreground));
+    background: hsl(var(--background));
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
+  button, input, select, textarea { font: inherit; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  ::selection { color: hsl(var(--foreground)); background: hsl(var(--primary) / 0.2); }
+  :focus-visible { outline: 2px solid hsl(var(--focus)); outline-offset: 2px; }
+  input[type="checkbox"], input[type="radio"] { accent-color: hsl(var(--primary)); }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  input[type="month"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator { opacity: 0.6; cursor: pointer; }
+  html.dark input[type="date"]::-webkit-calendar-picker-indicator,
+  html.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  html.dark input[type="month"]::-webkit-calendar-picker-indicator,
+  html.dark input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+}
+
+@layer components {
+  /* Legacy helpers kept for components that still reference them. */
+  .app-surface { background: hsl(var(--surface)); }
+  .app-raised { background: hsl(var(--surface-raised)); }
+  .app-text { color: hsl(var(--foreground)); }
+  .app-muted-text { color: hsl(var(--muted)); }
+
+  /* Status tones: tinted surface, readable text, and a solid dot (`--dot`) so state never depends on color alone. */
+  .status-pending { --dot: hsl(var(--status-pending-dot)); color: hsl(var(--status-pending-text)); background: hsl(var(--status-pending-bg)); border-color: hsl(var(--status-pending-border)); }
+  .status-approved { --dot: hsl(var(--status-approved-dot)); color: hsl(var(--status-approved-text)); background: hsl(var(--status-approved-bg)); border-color: hsl(var(--status-approved-border)); }
+  .status-rejected { --dot: hsl(var(--status-rejected-dot)); color: hsl(var(--status-rejected-text)); background: hsl(var(--status-rejected-bg)); border-color: hsl(var(--status-rejected-border)); }
+  .status-completed { --dot: hsl(var(--status-completed-dot)); color: hsl(var(--status-completed-text)); background: hsl(var(--status-completed-bg)); border-color: hsl(var(--status-completed-border)); }
+  .status-cancelled { --dot: hsl(var(--status-cancelled-dot)); color: hsl(var(--status-cancelled-text)); background: hsl(var(--status-cancelled-bg)); border-color: hsl(var(--status-cancelled-border)); }
+
+  /* Blocked time is not a status: a neutral hatch keeps it distinct from sessions. */
+  .calendar-block {
+    color: hsl(var(--muted));
+    border: 1px dashed hsl(var(--border-strong));
+    background-color: hsl(var(--surface-raised));
+    background-image: repeating-linear-gradient(135deg, hsl(var(--border) / 0.9) 0 1px, transparent 1px 7px);
+  }
+}
+
+/* Native dialogs: short, interruptible entrance that clarifies hierarchy. */
+dialog[open] { animation: dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+dialog[open]::backdrop { animation: backdrop-in 180ms ease-out; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animate-sheet-in { animation: sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-toast-in { animation: toast-in 200ms ease-out; }
+
+/* The single orchestrated moment: the systemic ring draws itself on the sign-in page. */
+.ring-strand { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ring-draw 1.6s cubic-bezier(0.6, 0.1, 0.2, 1) forwards; animation-delay: var(--delay, 0ms); }
+.ring-node { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ring-node 520ms cubic-bezier(0.2, 0.9, 0.3, 1.3) forwards; animation-delay: var(--delay, 0ms); }
+@keyframes ring-draw { to { stroke-dashoffset: 0; } }
+@keyframes ring-node { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+@media (prefers-contrast: more) {
+  :root, html.dark { --border: 197 16% 45%; --muted: 196 18% 30%; }
+  html.dark { --muted: 195 14% 78%; }
+}

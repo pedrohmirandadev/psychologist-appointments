@@ -1,0 +1,94 @@
+name: CI/CD
+
+# Every push and pull request runs the checks (lint, types, unit tests, build).
+# Then it deploys to Vercel: a preview for pull requests, production for pushes to main.
+# The deploy job is skipped until the variables exist, and passes with a notice until the token exists
+# (see docs/deployment.md):
+#   secret   VERCEL_TOKEN
+#   variable VERCEL_ORG_ID
+#   variable VERCEL_PROJECT_ID
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: ${{ github.event_name == 'pull_request' && 'Preview' || 'Production' }} deployment
+    needs: checks
+    # Skip until Vercel is configured, and never expose secrets to pull requests from forks.
+    if: >-
+      vars.VERCEL_PROJECT_ID != '' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      url: ${{ steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TARGET: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Check Vercel token
+        id: token
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::notice title=Deployment skipped::Add the VERCEL_TOKEN repository secret to enable deployments (see docs/deployment.md)."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.configured == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.token.outputs.configured == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.token.outputs.configured == 'true'
+        run: npm ci
+      - name: Install Vercel CLI
+        if: steps.token.outputs.configured == 'true'
+        run: npm install --global vercel@68
+      - name: Pull Vercel environment
+        if: steps.token.outputs.configured == 'true'
+        run: vercel pull --yes --environment="$VERCEL_TARGET" --token="${{ secrets.VERCEL_TOKEN }}"
+      - name: Build
+        if: steps.token.outputs.configured == 'true'
+        run: vercel build ${{ env.VERCEL_TARGET == 'production' && '--prod' || '' }} --token="${{ secrets.VERCEL_TOKEN }}"
+      - name: Deploy
+        id: deploy
+        if: steps.token.outputs.configured == 'true'
+        run: |
+          url=$(vercel deploy --prebuilt ${{ env.VERCEL_TARGET == 'production' && '--prod' || '' }} --token="${{ secrets.VERCEL_TOKEN }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### Deployed to $VERCEL_TARGET" >> "$GITHUB_STEP_SUMMARY"
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment preview URL on the pull request
+        if: github.event_name == 'pull_request' && steps.token.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none --body "Preview deployment: $URL"
