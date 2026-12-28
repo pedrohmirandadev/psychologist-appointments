@@ -1,0 +1,48 @@
+.receipt {
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 10mm;
+  background: #fff;
+  color: #000;
+  color-scheme: light;
+  font: 14px/1.4 Arial, Helvetica, sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.receipt-header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.receipt-header img { height: 80px; width: auto; }
+.receipt-issuer { flex: 1 1 220px; }
+.receipt-title { border-left: 1px dashed #000; padding-left: 16px; text-align: right; }
+.receipt-title h1 { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.receipt-band { margin: 10px 0 6px; border-radius: 8px; background: #000; color: #fff; padding: 4px 8px; text-align: center; font-size: 17px; font-weight: 700; break-after: avoid; }
+.receipt mark { background: #ff0; color: #000; padding: 1px 2px; }
+.receipt-payment + .receipt-payment { margin-top: 6px; border-top: 1px solid #000; padding-top: 6px; }
+.receipt table { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
+.receipt th, .receipt td { border: 1px solid #000; padding: 4px 6px; }
+.receipt th { background: #eee; text-align: center; }
+.receipt .center { text-align: center; white-space: nowrap; }
+.receipt .amount { text-align: right; white-space: nowrap; }
+.receipt tr, .receipt-totals, .receipt-footer, .receipt-payment { break-inside: avoid; }
+.receipt thead { display: table-header-group; }
+.receipt-totals { border: 1px solid #000; border-top: 0; }
+.receipt-totals div { display: flex; justify-content: flex-end; gap: 16px; padding: 4px 6px; }
+.receipt-totals div + div { border-top: 1px solid #000; }
+.receipt-totals dt { font-weight: 700; }
+.receipt-totals dd { min-width: 100px; text-align: right; }
+.receipt-footer { margin-top: 14px; border-top: 1px dashed #000; padding-top: 10px; }
+.receipt-signature { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 44px; }
+.signature-line { min-width: 260px; border-top: 1px solid #000; padding-top: 4px; text-align: center; }
+
+@media (max-width: 640px) {
+  .receipt { padding: 16px; font-size: 13px; }
+  .receipt table { font-size: 11px; }
+  .receipt th, .receipt td { padding: 3px 2px; }
+}
+@page { size: A4; margin: 12mm; }
+@media print {
+  /* The dark theme would otherwise paint the page margins black. */
+  html, body { color-scheme: light !important; background: #fff !important; }
+  .receipt-toolbar { display: none !important; }
+  .receipt { max-width: none; padding: 0; font-size: 12px; }
+}

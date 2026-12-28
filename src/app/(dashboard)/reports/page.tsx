@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ChartLine, ReceiptText } from 'lucide-react';
+import { ChartLine, FileText, ReceiptText } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -13,6 +13,7 @@ import { StatStrip } from '@/components/ui/stat-strip';
 import type { Closing } from '@/features/clinic/components/billing-workspace';
 import { dateSchema } from '@/features/clinic/validation';
 import { clientTotals, closingTotals, earnedAppointments, monthlyRevenue, sumPrices, type ReportAppointment } from '@/features/reports/aggregate';
+import { receiptHref } from '@/features/reports/receipt';
 import { RevenueChart, type RevenuePoint } from '@/features/reports/charts';
 import { requireAdminPage } from '@/lib/auth';
 import { capitalize, formatCurrency } from '@/lib/format';
@@ -57,6 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Sea
     label: capitalize(new Date(month + '-01T12:00:00Z').toLocaleDateString(locale, { month: 'short', year: '2-digit', timeZone: 'UTC' }).replace('.', '')), revenue,
   }));
   const byClient = clientTotals(earned, closings);
+  const receiptClient = byClient.find(([id, total]) => id === params.client && total.sessions > 0)?.[0];
   const filtered = Boolean(from || to || params.client);
 
   return (
@@ -64,7 +66,10 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Sea
       <PageHeader
         title={pt ? 'Relatórios' : 'Reports'}
         description={pt ? 'Valores previstos pela agenda e recebimentos registrados nos fechamentos mensais.' : 'Expected session values and receipts recorded in monthly closings.'}
-        actions={<Link href="/billing" className={buttonVariants({ variant: 'secondary' })}><ReceiptText />{pt ? 'Abrir fechamentos' : 'Open closings'}</Link>}
+        actions={<>
+          <Link href="/billing" className={buttonVariants({ variant: 'secondary' })}><ReceiptText />{pt ? 'Abrir fechamentos' : 'Open closings'}</Link>
+          {receiptClient && <Link href={receiptHref(receiptClient, from, to)} className={buttonVariants()}><FileText />{pt ? 'Gerar recibo' : 'Create receipt'}</Link>}
+        </>}
       />
 
       <Card>
@@ -110,6 +115,7 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Sea
                   <th scope="col" className="px-5 py-2.5 text-right font-medium">{pt ? 'Valor da agenda' : 'Session value'}</th>
                   <th scope="col" className="px-5 py-2.5 text-right font-medium">{pt ? 'Recebido' : 'Received'}</th>
                   <th scope="col" className="px-5 py-2.5 text-right font-medium">{pt ? 'Saldo' : 'Balance'}</th>
+                  <th scope="col" className="px-5 py-2.5 text-right font-medium">{pt ? 'Recibo' : 'Receipt'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -120,6 +126,9 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Sea
                     <td className="px-5 py-3 text-right tabular-nums">{formatCurrency(total.expected, locale)}</td>
                     <td className="px-5 py-3 text-right tabular-nums">{formatCurrency(total.received, locale)}</td>
                     <td className={total.due > 0 ? 'px-5 py-3 text-right font-semibold tabular-nums' : 'px-5 py-3 text-right tabular-nums text-muted'}>{formatCurrency(total.due, locale)}</td>
+                    <td className="px-5 py-2 text-right">
+                      {total.sessions > 0 && <Link href={receiptHref(id, from, to)} aria-label={`${pt ? 'Gerar recibo de' : 'Create receipt for'} ${clientMap.get(id) ?? ''}`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><FileText />{pt ? 'Gerar recibo' : 'Create receipt'}</Link>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
