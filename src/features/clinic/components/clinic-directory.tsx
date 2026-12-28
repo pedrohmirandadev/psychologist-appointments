@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Cake, LoaderCircle, MapPin, Pencil, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field, FormActions } from '@/components/ui/field';
@@ -30,7 +31,7 @@ export function ClinicDirectory({ rows, kind, locale }: { rows: Row[]; kind: 'bi
   const filtered = rows.filter((row) => `${row.name ?? ''} ${row.location ?? ''} ${row.date ?? ''} ${row.notes ?? ''}`.toLocaleLowerCase().includes(search));
   const heading = birthday ? (pt ? 'Aniversários' : 'Birthdays') : (pt ? 'Dias presenciais' : 'On-site days');
   const description = birthday
-    ? (pt ? 'Lembretes anuais por dia e mês. Não exigem cadastro de cliente nem o ano de nascimento.' : 'Yearly reminders by day and month. No client record or birth year needed.')
+    ? (pt ? 'Lembretes anuais por dia e mês, mais os aniversários do cadastro de clientes, que aparecem automaticamente.' : 'Yearly reminders by day and month, plus birthdays from client records, which appear automatically.')
     : (pt ? 'Datas, horários e locais de atendimento na clínica. Não bloqueiam sessões online nem substituem a disponibilidade.' : 'Dates, hours and locations for in-clinic sessions. They do not block remote sessions or replace availability.');
   const addButton = <Button type="button" onClick={() => { setEditing(null); setError(''); setSuccess(''); }}><Plus />{birthday ? (pt ? 'Novo aniversário' : 'New birthday') : (pt ? 'Novo dia presencial' : 'New on-site day')}</Button>;
   const edit = (row: Row) => { setEditing(row); setError(''); setSuccess(''); };
@@ -48,7 +49,7 @@ export function ClinicDirectory({ rows, kind, locale }: { rows: Row[]; kind: 'bi
         </div>
       )}
       {!filtered.length
-        ? <EmptyState icon={birthday ? Cake : MapPin} title={query ? (pt ? 'Nenhum registro encontrado' : 'No records found') : birthday ? (pt ? 'Nenhum aniversário cadastrado' : 'No birthdays yet') : (pt ? 'Nenhum dia presencial cadastrado' : 'No on-site days yet')} />
+        ? <EmptyState icon={birthday ? Cake : MapPin} title={query ? (pt ? 'Nenhum registro encontrado' : 'No records found') : birthday ? (pt ? 'Nenhum lembrete cadastrado' : 'No reminders yet') : (pt ? 'Nenhum dia presencial cadastrado' : 'No on-site days yet')} />
         : birthday ? <BirthdayList rows={filtered} locale={locale} onEdit={edit} /> : <OnsiteList rows={filtered} locale={locale} onEdit={edit} />}
 
       {editing !== undefined && (
@@ -73,7 +74,7 @@ export function ClinicDirectory({ rows, kind, locale }: { rows: Row[]; kind: 'bi
                   <Field label={pt ? 'Mês' : 'Month'} required><Input required type="number" min={1} max={12} name="month" defaultValue={editing?.month} /></Field>
                 </div>
               </> : <>
-                <Field label={pt ? 'Data' : 'Date'} required><Input autoFocus required type="date" name="date" defaultValue={editing?.date ?? clinicDate()} /></Field>
+                <DatePicker mode="date" locale={locale} label={pt ? 'Data' : 'Date'} autoFocus required name="date" defaultValue={editing?.date ?? clinicDate()} />
                 <div className="grid grid-cols-2 gap-4">
                   <Field label={pt ? 'Das' : 'From'} required><Input required type="time" name="startTime" defaultValue={editing?.start_time?.slice(0, 5) ?? '08:00'} /></Field>
                   <Field label={pt ? 'Até' : 'To'} required><Input required type="time" name="endTime" defaultValue={editing?.end_time?.slice(0, 5) ?? '18:00'} /></Field>

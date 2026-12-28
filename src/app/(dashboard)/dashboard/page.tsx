@@ -9,6 +9,7 @@ import { StatStrip } from '@/components/ui/stat-strip';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { WeeklyReminders } from '@/features/dashboard/weekly-reminders';
 import { activeAppointments, appointmentsOn, confirmedRevenue, mergeBirthdays, nextAppointment, pendingCount, sessionPhase, type DashboardAppointment } from '@/features/dashboard/summary';
+import { appointmentTitle } from '@/features/appointments/title';
 import { getCurrentProfile } from '@/lib/auth';
 import { clinicDate } from '@/lib/clinic-date';
 import { capitalize, formatClinicDate, formatClinicTime, formatCurrency } from '@/lib/format';
@@ -18,13 +19,16 @@ import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Visão geral' };
 
+type DashboardRow = Omit<DashboardAppointment, 'title'> & { title: string | null; appointment_type_id: string | null };
+
 export default async function DashboardPage() {
   const locale = await getRequestLocale();
   const { supabase, profile } = await getCurrentProfile();
   const isAdmin = profile?.role === 'admin';
-  const [rows, clients, reminders, { data: onsite }, { count: reviewCount }] = await Promise.all([
-    readAll<DashboardAppointment>(supabase.from('appointments').select('id,title,start_date_time,end_date_time,status,price,is_remote,location,client_id,modality_confirmed,price_confirmed').order('start_date_time').order('id')),
+  const [rows, clients, services, reminders, { data: onsite }, { count: reviewCount }] = await Promise.all([
+    readAll<DashboardRow>(supabase.from('appointments').select('id,title,start_date_time,end_date_time,status,price,is_remote,location,client_id,appointment_type_id,modality_confirmed,price_confirmed').order('start_date_time').order('id')),
     readAll<{ id: string; full_name: string; birth_date: string | null; birthday_month: number | null; birthday_day: number | null }>(supabase.from('clients').select('id,full_name,birth_date,birthday_month,birthday_day').order('id')),
+    readAll<{ id: string; name: string }>(supabase.from('appointment_types').select('id,name').order('id')),
     isAdmin ? readAll<{ id: string; name: string; month: number; day: number }>(supabase.from('birthday_reminders').select('id,name,month,day').order('id')) : [],
     isAdmin ? supabase.from('onsite_days').select('id,date,start_time,end_time,location').gte('date', clinicDate()).order('date').limit(4) : { data: [] },
     isAdmin ? supabase.from('agenda_import_entries').select('id', { count: 'exact', head: true }).eq('state', 'review') : { count: 0 },
@@ -32,6 +36,7 @@ export default async function DashboardPage() {
   const pt = locale === 'pt-BR';
   const now = new Date();
   const clientMap = new Map(clients.map((client) => [client.id, client.full_name]));
+  const serviceMap = new Map(services.map((service) => [service.id, service.name]));
   const today = appointmentsOn(rows, clinicDate(now));
   const next = nextAppointment(today, now);
   const nextClient = next && isAdmin ? clientMap.get(next.client_id) : undefined;
@@ -86,6 +91,7 @@ export default async function DashboardPage() {
                 {today.map((row, index) => {
                   const phase = sessionPhase(row, now);
                   const client = isAdmin ? clientMap.get(row.client_id) : undefined;
+                  const title = appointmentTitle({ title: row.title, client: clientMap.get(row.client_id) ?? (pt ? 'Cliente' : 'Client'), service: serviceMap.get(row.appointment_type_id ?? '') });
                   const place = row.modality_confirmed ? (row.is_remote ? (pt ? 'Online' : 'Remote') : row.location || (pt ? 'Presencial' : 'On-site')) : (pt ? 'Formato a confirmar' : 'Format to confirm');
                   const PlaceIcon = row.is_remote ? Video : MapPin;
                   return (
@@ -100,9 +106,9 @@ export default async function DashboardPage() {
                       </div>
                       <div className={cn('my-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2.5', phase === 'now' && 'bg-primary/[0.06]')}>
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-foreground">{row.title}</p>
+                          <p className="truncate font-semibold text-foreground">{title}</p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted">
-                            {client && <span>{client}</span>}
+                            {client && row.title?.trim() && <span>{client}</span>}
                             <span className="inline-flex items-center gap-1"><PlaceIcon className="h-3.5 w-3.5" />{place}</span>
                           </p>
                         </div>

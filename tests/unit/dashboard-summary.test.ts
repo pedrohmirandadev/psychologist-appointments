@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeAppointments, appointmentsOn, confirmedRevenue, mergeBirthdays, nextAppointment, pendingCount, sessionPhase } from '@/features/dashboard/summary';
+import { activeAppointments, appointmentsOn, clientOnlyBirthdays, confirmedRevenue, mergeBirthdays, nextAppointment, pendingCount, sessionPhase } from '@/features/dashboard/summary';
 
 const row = (id: string, start: string, end: string, status = 'approved', price = 200, price_confirmed = true) => ({
   id, title: id, start_date_time: start, end_date_time: end, status, price, price_confirmed,
@@ -52,5 +52,21 @@ describe('dashboard summary', () => {
     );
     expect(merged.map((person) => person.id)).toEqual(['r1', 'c2']);
     expect(merged[1]).toMatchObject({ month: 7, day: 2 });
+  });
+
+  it('returns only client birthdays a reminder does not cover, ignoring accents, case and spacing', () => {
+    const client = (id: string, full_name: string, birth_date: string) => ({ id, full_name, birth_date, birthday_month: 1, birthday_day: 1 });
+    const rows = clientOnlyBirthdays(
+      [{ id: 'r1', name: 'Joao  da Conceicao ', month: 3, day: 14 }],
+      [
+        client('c1', 'João da Conceição', '1990-03-14'),
+        client('c2', 'João da Conceição', '1990-03-15'),
+        client('c3', 'Ana Lúcia', '1985-12-01'),
+      ],
+    );
+    expect(rows).toEqual([
+      { id: 'c2', name: 'João da Conceição', month: 3, day: 15 },
+      { id: 'c3', name: 'Ana Lúcia', month: 12, day: 1 },
+    ]);
   });
 });

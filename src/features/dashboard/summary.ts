@@ -1,4 +1,5 @@
 import { clinicDate } from '../../lib/clinic-date';
+import { normalizeText } from '../clients/search';
 import { isActiveStatus, isConfirmedStatus } from '../../lib/status';
 
 export type DashboardAppointment = {
@@ -35,17 +36,29 @@ export function pendingCount(rows: { status: string }[]) {
   return rows.filter((row) => row.status === 'pending').length;
 }
 
-/** Combines standalone reminders with client birth dates, skipping exact duplicates (same name and day). */
-export function mergeBirthdays(reminders: BirthdaySource[], clients: ClientBirthdaySource[]) {
-  const merged = [...reminders];
+const birthdayKey = (person: { name: string; month: number; day: number }) =>
+  `${normalizeText(person.name).trim().replace(/\s+/g, ' ')}|${person.month}|${person.day}`;
+
+/** Client birthdays that no reminder covers yet (same name, ignoring case and accents, on the same day). */
+export function clientOnlyBirthdays(reminders: BirthdaySource[], clients: ClientBirthdaySource[]): BirthdaySource[] {
+  const seen = new Set(reminders.map(birthdayKey));
+  const rows: BirthdaySource[] = [];
   for (const client of clients) {
     const month = client.birth_date ? Number(client.birth_date.slice(5, 7)) : client.birthday_month;
     const day = client.birth_date ? Number(client.birth_date.slice(8, 10)) : client.birthday_day;
     if (!month || !day) continue;
-    const duplicate = merged.some((person) => person.name.toLocaleLowerCase() === client.full_name.toLocaleLowerCase() && person.month === month && person.day === day);
-    if (!duplicate) merged.push({ id: client.id, name: client.full_name, month, day });
+    const row = { id: client.id, name: client.full_name, month, day };
+    const key = birthdayKey(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(row);
   }
-  return merged;
+  return rows;
+}
+
+/** Combines standalone reminders with client birthdays, without duplicates. */
+export function mergeBirthdays(reminders: BirthdaySource[], clients: ClientBirthdaySource[]): BirthdaySource[] {
+  return [...reminders, ...clientOnlyBirthdays(reminders, clients)];
 }
 
 export type SessionPhase = 'past' | 'now' | 'upcoming';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { addDays, format } from 'date-fns';
+import { addDays, format, startOfDay } from 'date-fns';
 import { enUS, ptBR } from 'date-fns/locale';
 import { ArrowDown, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,7 @@ import type { CalendarBlock, CalendarEvent, CalendarLocale, CalendarSlice } from
 
 export function ContinuousWeeks({ pages, events, blocks, locale, canManage, onOpen, onSchedule, loading, fetching, failed, canLoadMore, paused, onLoadMore, onRetry }: {
   pages: CalendarSlice[]; events: CalendarEvent[]; blocks: CalendarBlock[]; locale: CalendarLocale; canManage: boolean;
-  onOpen: (event: CalendarEvent, trigger: HTMLElement) => void;
+  onOpen: (event: CalendarEvent) => void;
   onSchedule: (event: CalendarEvent, start: Date, duration: number) => Promise<void>;
   loading: boolean; fetching: boolean; failed: boolean; canLoadMore: boolean; paused: boolean;
   onLoadMore: () => void; onRetry: () => void;
@@ -33,7 +33,7 @@ export function ContinuousWeeks({ pages, events, blocks, locale, canManage, onOp
     {weeks.map((startDate) => {
       const first = new Date(`${startDate}T12:00:00`);
       const days = Array.from({ length: 7 }, (_, index) => addDays(first, index));
-      const eventCount = events.filter((event) => event.start >= days[0] && event.start < addDays(days[6], 1)).length;
+      const eventCount = events.filter((event) => event.start >= startOfDay(first) && event.start < startOfDay(addDays(first, 7))).length;
       const title = pt
         ? `${format(first, "d 'de' MMM", { locale: dateLocale })} – ${format(days[6], "d 'de' MMM yyyy", { locale: dateLocale })}`
         : `${format(first, 'MMM d', { locale: dateLocale })} – ${format(days[6], 'MMM d, yyyy', { locale: dateLocale })}`;
