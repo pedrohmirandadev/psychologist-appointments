@@ -4,7 +4,7 @@ The app deploys to [Vercel](https://vercel.com) through GitHub Actions. The data
 
 | Workflow | File | When it runs | What it does |
 | --- | --- | --- | --- |
-| CI/CD | `.github/workflows/deploy.yml` | Every push to `main`, every pull request, or manually | Runs the checks, then deploys: a preview for pull requests, production for `main` |
+| CI/CD | `.github/workflows/deploy.yml` | Every push to `main`, every pull request, or manually | Runs the checks, then deploys `main` to production. Pull requests are only checked |
 | Checks | `.github/workflows/ci.yml` | Called by CI/CD, or manually | Lint, type-check, unit tests with coverage, production build |
 | Supabase migrations | `.github/workflows/supabase-migrations.yml` | Manually only | Lists or applies `supabase/migrations` on the linked project (dry run by default) |
 
@@ -42,9 +42,9 @@ In the repository: **Settings → Secrets and variables → Actions**.
 | Variable | `VERCEL_ORG_ID` | `orgId` from `.vercel/project.json` |
 | Variable | `VERCEL_PROJECT_ID` | `projectId` from `.vercel/project.json` |
 
-Then, in **Settings → Environments**, open (or create) `production` and add **Required reviewers** if every production deploy and migration should wait for approval. The workflows create the `preview` and `production` environments on their first run if they don't exist.
+Then, in **Settings → Environments**, open (or create) `production` and add **Required reviewers** if every production deploy and migration should wait for approval. The workflows create the `production` environment on their first run if it doesn't exist.
 
-The next push to `main` deploys to production. Pull requests from branches in this repository get a preview URL posted as a comment. Pull requests from forks are checked but never deployed, because they cannot receive secrets.
+The next push to `main` deploys to production. Pull requests are checked but not deployed, because previews would read and write the production database. Set up a separate Supabase project for the Vercel **Preview** environment before adding preview deployments.
 
 ## 3. Database migrations (optional)
 
