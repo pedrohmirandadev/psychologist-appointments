@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { ChartLine, ReceiptText } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select } from '@/components/ui/select';
@@ -21,7 +21,7 @@ import { getRequestLocale } from '@/lib/request-locale';
 
 export const metadata: Metadata = { title: 'Relatórios' };
 
-type Appointment = ReportAppointment & { title: string };
+type Appointment = ReportAppointment & { title: string | null };
 type Search = Promise<{ from?: string; to?: string; client?: string }>;
 
 export default async function ReportsPage({ searchParams }: { searchParams?: Search }) {
@@ -70,8 +70,9 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Sea
       <Card>
         <CardContent className="p-4">
           <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.4fr_auto_auto] xl:items-end">
-            <Field label={pt ? 'De' : 'From'}><Input type="date" name="from" defaultValue={from} /></Field>
-            <Field label={pt ? 'Até' : 'To'}><Input type="date" name="to" defaultValue={to} /></Field>
+            {/* Keyed by the applied filters so "Limpar" also resets dates picked but kept in the fields. */}
+            <DatePicker key={`from-${from}`} mode="date" locale={locale} label={pt ? 'De' : 'From'} name="from" defaultValue={from} />
+            <DatePicker key={`to-${to}`} mode="date" locale={locale} label={pt ? 'Até' : 'To'} name="to" defaultValue={to} />
             <Field label={pt ? 'Cliente' : 'Client'}>
               <Select name="client" defaultValue={params.client ?? ''}><option value="">{pt ? 'Todos os clientes' : 'All clients'}</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}</Select>
             </Field>

@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import { ClipboardCopy, FileText, LoaderCircle, Plus, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field, FormActions } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
+import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select } from '@/components/ui/select';
@@ -18,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { createClosingAction, saveReceiptAction } from '../actions';
 import { billingTotals, closingSummaryText, outstandingAmount, suggestedDueDate } from '../billing';
 
-export type Closing = { id: string; client_id: string; period: string; sessions: { id: string; date: string; price: number; title: string; is_remote: boolean; modality_confirmed: boolean }[]; session_count: number; total: number; paid_amount: number; paid_at: string | null; bank: string | null; invoice_required: boolean; invoice_number: string | null; notes: string | null };
+export type Closing = { id: string; client_id: string; period: string; sessions: { id: string; date: string; price: number; title: string | null; is_remote: boolean; modality_confirmed: boolean }[]; session_count: number; total: number; paid_amount: number; paid_at: string | null; bank: string | null; invoice_required: boolean; invoice_number: string | null; notes: string | null };
 
 export function BillingWorkspace({ closings, clients, period, locale }: { closings: Closing[]; clients: { id: string; full_name: string; billing_day: number | null }[]; period: string; locale: 'pt-BR' | 'en-US' }) {
   const pt = locale === 'pt-BR';
@@ -138,10 +140,10 @@ export function BillingWorkspace({ closings, clients, period, locale }: { closin
             });
           }}>
             <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
-              <Field label={pt ? 'Total recebido até agora (R$)' : 'Total received so far (BRL)'} required hint={`${pt ? 'Total do fechamento' : 'Closing total'}: ${money(editing.total)}`}>
-                <Input required name="paidAmount" type="number" min={0} max={Number(editing.total)} step="0.01" defaultValue={editing.paid_amount} />
+              <Field label={pt ? 'Total recebido até agora' : 'Total received so far'} required hint={`${pt ? 'Total do fechamento' : 'Closing total'}: ${money(editing.total)}`}>
+                <MoneyInput required name="paidAmount" max={Number(editing.total)} defaultValue={Number(editing.paid_amount)} />
               </Field>
-              <Field label={pt ? 'Data do pagamento' : 'Payment date'} hint={pt ? 'Obrigatória se houver valor recebido.' : 'Required when an amount was received.'}><Input name="paidAt" type="date" defaultValue={editing.paid_at ?? ''} /></Field>
+              <DatePicker mode="date" locale={locale} name="paidAt" label={pt ? 'Data do pagamento' : 'Payment date'} hint={pt ? 'Obrigatória se houver valor recebido.' : 'Required when an amount was received.'} defaultValue={editing.paid_at ?? ''} />
               <Field label={pt ? 'Banco ou forma de pagamento' : 'Bank or payment method'}><Input name="bank" maxLength={100} defaultValue={editing.bank ?? ''} /></Field>
               <Field label={pt ? 'Número da NF já emitida' : 'Issued invoice number'}><Input name="invoiceNumber" maxLength={100} defaultValue={editing.invoice_number ?? ''} /></Field>
               <Field label={pt ? 'Observações' : 'Notes'} className="sm:col-span-2"><Textarea name="notes" rows={2} maxLength={2000} defaultValue={editing.notes ?? ''} /></Field>

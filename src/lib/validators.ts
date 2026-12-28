@@ -8,18 +8,13 @@ export const appointmentStatusSchema = z.enum([
   'cancelled',
 ]);
 
-export const appointmentTypeSchema = z.object({
-  name: z.string().min(2).max(120),
-  description: z.string().max(500).optional(),
-  defaultDuration: z.number().int().positive().default(60),
-  defaultPrice: z.number().nonnegative().default(0),
-  color: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/).default('#7c3aed'),
-});
+/** Titles are optional; a blank one is stored as null. */
+const optionalTitle = z.string().trim().max(160).nullish().transform((value) => (value === undefined ? undefined : value || null));
 
 export const appointmentRequestSchema = z.object({
   appointmentTypeId: z.string().min(1),
   clientId: z.string().uuid().optional(),
-  title: z.string().min(2).max(160),
+  title: optionalTitle,
   description: z.string().max(1000).optional(),
   notes: z.string().max(2000).optional(),
   preferredStart: z.string().min(1),
@@ -31,7 +26,7 @@ export const appointmentRequestSchema = z.object({
 });
 
 export const appointmentCreateSchema = z.object({
-  title: z.string().min(2).max(160),
+  title: optionalTitle,
   description: z.string().max(1000).optional(),
   location: z.string().max(250).optional(),
   appointmentTypeId: z.string().min(1).optional(),
@@ -52,6 +47,21 @@ export const appointmentCreateSchema = z.object({
   message: 'O horário final deve ser posterior ao inicial.',
   path: ['endDateTime'],
 });
+
+/** Only the fields being changed; there are no defaults, so nothing else is overwritten. */
+export const appointmentUpdateSchema = z.object({
+  id: z.string().uuid(),
+  title: optionalTitle,
+  clientId: z.string().uuid().optional(),
+  appointmentTypeId: z.string().min(1).nullish(),
+  startDateTime: z.string().datetime().optional(),
+  duration: z.number().int().min(15).max(480).optional(),
+  price: z.number().nonnegative().optional(),
+  isRemote: z.boolean().optional(),
+  location: z.string().trim().max(250).nullish(),
+  meetingUrl: z.string().url().nullish(),
+  notes: z.string().max(2000).nullish(),
+}).refine((value) => (value.startDateTime === undefined) === (value.duration === undefined), { path: ['startDateTime'] });
 
 export const appointmentScheduleSchema = z.object({
   id: z.string().uuid(),

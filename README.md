@@ -40,6 +40,8 @@ Do not allow users to set their own role. The `profiles` RLS policy intentionall
 - Existing client access accounts remain optional; their `clients.profile_id` link preserves access to their own appointments and requests.
 - Appointment creation uses the `create_appointment_with_client` database function so a new client and their appointment are saved in one transaction.
 - Calendar: day/week/month views, type/status/client filters, event details, and blocked-time display.
+- Appointments: the title is optional; without one the calendar shows "client - service". Click an appointment to edit or cancel it. Overlaps are refused with a message naming the conflicting client, service and time.
+- Services: created, edited and removed in Settings. The default service prefills duration, format and price of new appointments. Removing a service keeps its appointments.
 - Continuous calendar: choose "Contínua" or open `/calendar?view=continuous`. Initially loads two Monday-aligned weeks, then fetches two more per scroll/bottom-button interaction. Empty weeks do not end pagination. Supabase queries are bounded to each interval and use the authenticated session/RLS; no schema migration is needed. Loaded pages stay available on network errors, with explicit retry. Drag/resize or other appointment changes refresh the cached weeks. "Hoje" returns to the initial two-week window. Off-screen week sections use CSS content visibility to reduce rendering work.
 - Shared: PT-BR default, EN-US toggle, persistent light/dark preference, responsive navigation, and accessible dialog/form states.
 

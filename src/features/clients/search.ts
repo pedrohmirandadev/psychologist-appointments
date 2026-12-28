@@ -13,3 +13,20 @@ export function filterClients<T extends Searchable>(clients: T[], query: string)
   return clients.filter((client) => normalizeText([client.full_name, client.email, client.phone, client.cpf].filter(Boolean).join(' ')).includes(search)
     || Boolean(digits && [client.phone, client.cpf].some((value) => value?.replace(/\D/g, '').includes(digits))));
 }
+
+const nameKey = (name: string) => normalizeText(name).trim().replace(/\s+/g, ' ');
+
+/** Same name regardless of accents, case or extra spaces. */
+export function isSameName(a: string, b: string) {
+  return nameKey(a) === nameKey(b);
+}
+
+/** Everyone whose name contains the text, ignoring accents. Names starting with it come first, then other words. */
+export function matchClientNames<T extends { full_name: string }>(clients: T[], query: string) {
+  const search = nameKey(query);
+  const rank = (name: string) => (name.startsWith(search) ? 0 : name.includes(` ${search}`) ? 1 : 2);
+  return clients.map((client) => ({ client, name: nameKey(client.full_name) }))
+    .filter(({ name }) => name.includes(search))
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+    .map(({ client }) => client);
+}

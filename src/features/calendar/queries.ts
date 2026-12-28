@@ -1,6 +1,7 @@
 import 'server-only';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { readAll } from '@/lib/read-all';
+import { appointmentTitle } from '@/features/appointments/title';
 import type { Database } from '@/types/database';
 import type { CalendarEvent, CalendarLocale, CalendarSlice } from './types';
 import { calendarInstant, expandCalendarBlocks, twoWeekRange } from './ranges';
@@ -8,6 +9,9 @@ import { calendarInstant, expandCalendarBlocks, twoWeekRange } from './ranges';
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 type AppointmentRow = Omit<Database['public']['Tables']['appointments']['Row'], 'duration' | 'created_at' | 'updated_at'>;
 type BlockRow = Database['public']['Tables']['blocked_slots']['Row'];
+
+/** Name as written in the spreadsheet, kept in imported titles ("Sessão · Ana"). */
+const importedName = (title: string | null) => title?.match(/^Sessão · (.+)$/)?.[1];
 
 export async function readCalendarData(supabase: Supabase, locale: CalendarLocale, range?: { startDate: string; endDate: string }) {
   let appointmentsQuery = supabase.from('appointments').select('id,title,description,notes,location,is_remote,meeting_url,start_date_time,end_date_time,status,price,appointment_type_id,client_id,modality_confirmed,price_confirmed');
@@ -29,17 +33,24 @@ export async function readCalendarData(supabase: Supabase, locale: CalendarLocal
   const typeMap = new Map(types.map((type) => [type.id, type]));
   const clientMap = new Map(clients.map((client) => [client.id, client.full_name]));
   const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' });
-  const events: CalendarEvent[] = appointments.map((appointment) => ({
-    id: appointment.id, title: appointment.title,
-    start: new Date(appointment.start_date_time), end: new Date(appointment.end_date_time), status: appointment.status,
-    type: typeMap.get(appointment.appointment_type_id ?? '')?.name ?? defaultType,
-    typeColor: typeMap.get(appointment.appointment_type_id ?? '')?.color,
-    person: clientMap.get(appointment.client_id) ?? (pt ? 'Cliente' : 'Client'),
-    price: appointment.price_confirmed ? currency.format(Number(appointment.price)) : (pt ? 'Valor a confirmar' : 'Price unconfirmed'),
-    description: appointment.description, notes: appointment.notes, location: appointment.location,
-    meetingUrl: appointment.meeting_url, isRemote: appointment.is_remote, modalityConfirmed: appointment.modality_confirmed,
-    importReviewUrl: `/imports?state=imported&q=${encodeURIComponent(appointment.notes?.includes('AGENDA!') ? appointment.title.replace(/^Sessão · /, '') : appointment.title)}`,
-  }));
+  const events: CalendarEvent[] = appointments.map((appointment) => {
+    const type = typeMap.get(appointment.appointment_type_id ?? '');
+    const person = clientMap.get(appointment.client_id) ?? (pt ? 'Cliente' : 'Client');
+    const rawTitle = appointment.title?.trim() || null;
+    return {
+      id: appointment.id, title: appointmentTitle({ title: rawTitle, client: person, service: type?.name }), rawTitle,
+      clientId: appointment.client_id, appointmentTypeId: appointment.appointment_type_id,
+      priceValue: Number(appointment.price), priceConfirmed: appointment.price_confirmed,
+      start: new Date(appointment.start_date_time), end: new Date(appointment.end_date_time), status: appointment.status,
+      type: type?.name ?? defaultType,
+      typeColor: type?.color,
+      person,
+      price: appointment.price_confirmed ? currency.format(Number(appointment.price)) : (pt ? 'Valor a confirmar' : 'Price unconfirmed'),
+      description: appointment.description, notes: appointment.notes, location: appointment.location,
+      meetingUrl: appointment.meeting_url, isRemote: appointment.is_remote, modalityConfirmed: appointment.modality_confirmed,
+      importReviewUrl: `/imports?state=imported&q=${encodeURIComponent(importedName(rawTitle) ?? person)}`,
+    };
+  });
   const expanded = range
     ? expandCalendarBlocks(blocks, calendarInstant(range.startDate), calendarInstant(range.endDate))
     : expandCalendarBlocks(blocks, new Date(Date.now() - 7 * 86_400_000), new Date(Date.now() + 370 * 86_400_000));

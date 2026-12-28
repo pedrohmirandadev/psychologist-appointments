@@ -1,19 +1,18 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { z } from 'zod';
 import { LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { MoneyInput } from '@/components/ui/money-input';
 import { Notice } from '@/components/ui/notice';
-import { appointmentTypeSchema } from '@/lib/validators';
-import { createAppointmentTypeAction } from '../actions';
+import { Segmented } from '@/components/ui/segmented';
+import { createServiceAction, updateServiceAction } from '../type-actions';
+import { appointmentTypeFormSchema, NEW_APPOINTMENT_TYPE, toAppointmentTypeInput, type AppointmentTypeInput, type AppointmentTypeRow, type AppointmentTypeValues } from '../type-schema';
 
-type FormValues = z.input<typeof appointmentTypeSchema>;
-const DEFAULTS: FormValues = { name: '', description: '', defaultDuration: 50, defaultPrice: 0, color: '#1d6a73' };
 /** Swatches drawn from the clinic palette; any custom color is still allowed. */
 const SWATCHES = [
   { value: '#1d6a73', pt: 'Petróleo', en: 'Petrol' },
@@ -24,34 +23,66 @@ const SWATCHES = [
   { value: '#b5566a', pt: 'Rosa', en: 'Rose' },
 ];
 
-export function AppointmentTypeForm({ locale }: { locale: 'pt-BR' | 'en-US' }) {
+/** Creates a service, or edits `service` when given. */
+export function AppointmentTypeForm({ locale, service, onSaved, onCancel, onPendingChange }: {
+  locale: 'pt-BR' | 'en-US'; service?: AppointmentTypeRow; onSaved?: () => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void;
+}) {
   const pt = locale === 'pt-BR';
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
-  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(appointmentTypeSchema), defaultValues: DEFAULTS });
+  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm<AppointmentTypeInput, unknown, AppointmentTypeValues>({
+    resolver: zodResolver(appointmentTypeFormSchema(pt)),
+    defaultValues: service ? toAppointmentTypeInput(service) : NEW_APPOINTMENT_TYPE,
+  });
   const color = useWatch({ control, name: 'color' });
 
   const onSubmit = handleSubmit((values) => {
     setFeedback(null);
+    onPendingChange?.(true);
     startTransition(async () => {
       try {
-        await createAppointmentTypeAction(values);
-        reset(DEFAULTS);
-        setFeedback({ ok: true, message: pt ? 'Serviço adicionado.' : 'Service added.' });
-      } catch (cause) {
-        setFeedback({ ok: false, message: cause instanceof Error ? cause.message : (pt ? 'Não foi possível adicionar o serviço.' : 'Could not add the service.') });
+        const result = service ? await updateServiceAction(service.id, values) : await createServiceAction(values);
+        if (!result.ok) { setFeedback({ ok: false, message: result.error }); return; }
+        if (!service) {
+          reset(NEW_APPOINTMENT_TYPE);
+          setFeedback({ ok: true, message: pt ? 'Serviço adicionado.' : 'Service added.' });
+        }
+        onSaved?.();
+      } catch {
+        setFeedback({ ok: false, message: pt ? 'Não foi possível salvar o serviço. Verifique a conexão e tente novamente.' : 'Could not save the service. Check your connection and try again.' });
+      } finally {
+        onPendingChange?.(false);
       }
     });
   });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
       <fieldset disabled={isPending} className="space-y-4">
-        <Field label={pt ? 'Nome do serviço' : 'Service name'} required error={errors.name?.message}><Input required placeholder={pt ? 'Ex.: Psicoterapia individual' : 'e.g. Individual therapy'} {...register('name')} /></Field>
-        <Field label={pt ? 'Descrição (opcional)' : 'Description (optional)'}><Input {...register('description')} /></Field>
+        <Field label={pt ? 'Nome do serviço' : 'Service name'} required error={errors.name?.message}><Input aria-invalid={Boolean(errors.name)} maxLength={120} placeholder={pt ? 'Ex.: Psicoterapia individual' : 'e.g. Individual therapy'} {...register('name')} /></Field>
+        <Field label={pt ? 'Descrição (opcional)' : 'Description (optional)'} error={errors.description?.message}><Input aria-invalid={Boolean(errors.description)} maxLength={500} {...register('description')} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={pt ? 'Duração (minutos)' : 'Duration (minutes)'} required error={errors.defaultDuration?.message}><Input type="number" min={15} step={5} required {...register('defaultDuration', { valueAsNumber: true })} /></Field>
-          <Field label={pt ? 'Valor padrão (R$)' : 'Default price (BRL)'} required error={errors.defaultPrice?.message}><Input type="number" min={0} step="0.01" required {...register('defaultPrice', { valueAsNumber: true })} /></Field>
+          <Field label={pt ? 'Duração (minutos)' : 'Duration (minutes)'} required error={errors.defaultDuration?.message}><Input type="number" min={15} max={480} step={5} aria-invalid={Boolean(errors.defaultDuration)} {...register('defaultDuration', { valueAsNumber: true })} /></Field>
+          <Field label={pt ? 'Valor padrão (R$)' : 'Default price (BRL)'} required error={errors.defaultPrice?.message}>
+            <Controller control={control} name="defaultPrice" render={({ field }) => (
+              <MoneyInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} disabled={isPending} aria-invalid={Boolean(errors.defaultPrice)} />
+            )} />
+          </Field>
+        </div>
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">{pt ? 'Formato' : 'Format'}</span>
+          <Controller control={control} name="isRemote" render={({ field }) => (
+            <Segmented
+              label={pt ? 'Formato' : 'Format'} className="w-full" disabled={isPending}
+              value={field.value === null ? 'both' : field.value ? 'online' : 'onsite'}
+              onChange={(value) => field.onChange(value === 'both' ? null : value === 'online')}
+              options={[
+                { value: 'online', label: 'Online' },
+                { value: 'onsite', label: pt ? 'Presencial' : 'On-site' },
+                { value: 'both', label: pt ? 'Ambos' : 'Either' },
+              ]}
+            />
+          )} />
         </div>
         <fieldset>
           <legend className="text-sm font-medium">{pt ? 'Cor no calendário' : 'Calendar color'}</legend>
@@ -66,9 +97,20 @@ export function AppointmentTypeForm({ locale }: { locale: 'pt-BR' | 'en-US' }) {
             </label>
           </div>
         </fieldset>
+        {/* Inactive services are not offered when scheduling, so they cannot be the default. */}
+        {(!service || service.is_active) && <label className="flex items-start gap-3 rounded-lg border border-line px-3 py-2.5">
+          <input type="checkbox" {...register('isDefault')} className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" />
+          <span>
+            <span className="block text-sm font-medium">{pt ? 'Serviço padrão' : 'Default service'}</span>
+            <span className="block text-xs text-muted">{pt ? 'Novos atendimentos já começam com este serviço, inclusive o valor.' : 'New appointments start with this service, including its price.'}</span>
+          </span>
+        </label>}
       </fieldset>
       {feedback && <Notice tone={feedback.ok ? 'success' : 'danger'}>{feedback.message}</Notice>}
-      <Button type="submit" disabled={isPending} className="w-full">{isPending && <LoaderCircle className="animate-spin" />}{isPending ? (pt ? 'Salvando…' : 'Saving…') : (pt ? 'Adicionar serviço' : 'Add service')}</Button>
+      <div className="flex gap-2">
+        {onCancel && <Button type="button" variant="secondary" disabled={isPending} onClick={onCancel}>{pt ? 'Cancelar' : 'Cancel'}</Button>}
+        <Button type="submit" disabled={isPending} className="flex-1">{isPending && <LoaderCircle className="animate-spin" />}{isPending ? (pt ? 'Salvando…' : 'Saving…') : service ? (pt ? 'Salvar alterações' : 'Save changes') : (pt ? 'Adicionar serviço' : 'Add service')}</Button>
+      </div>
     </form>
   );
 }

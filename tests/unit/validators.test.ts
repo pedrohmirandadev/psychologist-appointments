@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { appointmentRequestSchema, appointmentScheduleSchema, appointmentTypeSchema, availabilityRuleSchema, blockedSlotSchema, userCreateSchema } from '@/lib/validators';
+import { appointmentCreateSchema, appointmentRequestSchema, appointmentScheduleSchema, appointmentUpdateSchema, availabilityRuleSchema, blockedSlotSchema, userCreateSchema } from '@/lib/validators';
 
-describe('appointmentTypeSchema', () => {
-  it('applies defaults and validates the color', () => {
-    expect(appointmentTypeSchema.parse({ name: 'Psicoterapia' })).toMatchObject({ defaultDuration: 60, defaultPrice: 0, color: '#7c3aed' });
-    expect(appointmentTypeSchema.safeParse({ name: 'Psicoterapia', color: 'teal' }).success).toBe(false);
-    expect(appointmentTypeSchema.safeParse({ name: 'P' }).success).toBe(false);
-    expect(appointmentTypeSchema.safeParse({ name: 'Psicoterapia', defaultPrice: -1 }).success).toBe(false);
+describe('optional appointment title', () => {
+  const request = { appointmentTypeId: 'type', preferredStart: '2026-12-02T13:00' };
+  const create = { clientName: 'Ana Souza', startDateTime: '2030-01-02T12:00:00.000Z', endDateTime: '2030-01-02T13:00:00.000Z' };
+  it('stores a blank title as null and never requires one', () => {
+    for (const schema of [appointmentRequestSchema, appointmentCreateSchema]) {
+      const base = schema === appointmentRequestSchema ? request : create;
+      expect(schema.parse({ ...base, title: '   ' }).title).toBeNull();
+      expect(schema.parse({ ...base, title: null }).title).toBeNull();
+      expect(schema.parse({ ...base, title: ' Sessão ' }).title).toBe('Sessão');
+      expect(schema.parse(base).title).toBeUndefined();
+      expect(schema.safeParse({ ...base, title: 'x'.repeat(161) }).success).toBe(false);
+    }
+  });
+  it('rejects a create whose price was left empty', () => {
+    expect(appointmentCreateSchema.safeParse({ ...create, price: null }).success).toBe(false);
+    expect(appointmentCreateSchema.parse({ ...create, price: 0 }).price).toBe(0);
+  });
+});
+
+describe('appointmentUpdateSchema', () => {
+  const id = 'c958aa9a-ae67-4ae5-b331-6bc9c678ba9a';
+  it('adds nothing that was not sent', () => {
+    expect(Object.entries(appointmentUpdateSchema.parse({ id })).filter(([, value]) => value !== undefined)).toEqual([['id', id]]);
+  });
+  it('needs start and duration together', () => {
+    expect(appointmentUpdateSchema.safeParse({ id, duration: 60 }).success).toBe(false);
+    expect(appointmentUpdateSchema.safeParse({ id, duration: 60, startDateTime: '2030-01-02T12:00:00.000Z' }).success).toBe(true);
   });
 });
 

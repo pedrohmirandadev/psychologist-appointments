@@ -1,6 +1,6 @@
 import { CLINIC_TIMEZONE } from '../../lib/clinic-date';
 
-export type ClosingSession = { id: string; date: string; price: number; title: string; is_remote: boolean; modality_confirmed: boolean };
+export type ClosingSession = { id: string; date: string; price: number; title: string | null; is_remote: boolean; modality_confirmed: boolean };
 export type ClosingRow = { id: string; client_id: string; period: string; sessions: ClosingSession[]; session_count: number; total: number | string; paid_amount: number | string };
 
 export function outstandingAmount(row: Pick<ClosingRow, 'total' | 'paid_amount'>) {

@@ -26,6 +26,9 @@ export type Database = {
           default_price: number;
           color: string;
           is_active: boolean;
+          is_default: boolean;
+          /** true = online, false = on-site, null = either */
+          is_remote: boolean | null;
           created_at: string;
           updated_at: string;
         };
@@ -33,7 +36,7 @@ export type Database = {
       appointments: {
         Row: {
           id: string;
-          title: string;
+          title: string | null;
           description: string | null;
           price: number;
           location: string | null;
@@ -55,7 +58,7 @@ export type Database = {
       appointment_requests: {
         Row: {
           id: string;
-          title: string;
+          title: string | null;
           description: string | null;
           notes: string | null;
           preferred_start: string;

@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import { capitalize } from '@/lib/format';
-import { statusLabel, statusTone } from '@/lib/status';
+import { isActiveStatus, statusLabel, statusTone } from '@/lib/status';
 import { addDays, format, isSameDay, isToday, startOfDay } from 'date-fns';
 import { enUS, ptBR } from 'date-fns/locale';
 import { useState, useSyncExternalStore } from 'react';
@@ -14,6 +14,13 @@ const END_HOUR = 21;
 const HOUR_HEIGHT = 64;
 const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, index) => START_HOUR + index);
 function eventMinutes(date: Date) { return date.getHours() * 60 + date.getMinutes(); }
+/** Second line of an event. Without a written title, the title already names the client and service. */
+function eventContext(event: CalendarEvent, locale: Locale) {
+  if (event.rawTitle) return { short: event.person, full: `${event.person}, ${event.type}` };
+  const pt = locale === 'pt-BR';
+  const mode = !event.modalityConfirmed ? (pt ? 'Formato a confirmar' : 'Format to confirm') : event.isRemote ? (pt ? 'Online' : 'Remote') : (pt ? 'Presencial' : 'On-site');
+  return { short: mode, full: mode };
+}
 const statusText = (locale: Locale, status: string) => statusLabel(status, locale);
 
 /** Current minute, client only (the server renders no "now" line, so hydration never drifts). */
@@ -29,7 +36,7 @@ function useNow() {
 
 export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOpen, onSchedule, view = 'week' }: {
   days: Date[]; events: CalendarEvent[]; blocks: CalendarBlock[]; locale: Locale; canManage: boolean;
-  onOpen: (event: CalendarEvent, trigger: HTMLElement) => void;
+  onOpen: (event: CalendarEvent) => void;
   onSchedule: (event: CalendarEvent, start: Date, duration: number) => Promise<void>;
   view?: 'day' | 'week';
 }) {
@@ -89,7 +96,7 @@ export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOp
                 const minutes = (end - start) / 60000;
                 return <div key={block.id} className="calendar-block absolute inset-x-1 z-[1] overflow-hidden rounded-md px-2 py-1 text-xs font-medium" style={{ top: offset / 60 * HOUR_HEIGHT, height: Math.max(minutes / 60 * HOUR_HEIGHT, 20) }}>{block.title}</div>;
               })}
-              {getEvents(day).map((event) => <EventBlock key={event.id} event={event} locale={locale} canManage={canManage} onOpen={onOpen} onResize={(duration) => { void onSchedule(event, event.start, duration); }} />)}
+              {getEvents(day).map((event) => <EventBlock key={event.id} event={event} locale={locale} canManage={canManage && isActiveStatus(event.status)} onOpen={onOpen} onResize={(duration) => { void onSchedule(event, event.start, duration); }} />)}
               {today && showNow && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[4] flex items-center" style={{ top: nowOffset / 60 * HOUR_HEIGHT }}>
                 <span className="-ml-[5px] h-2.5 w-2.5 rounded-full bg-danger" /><span className="h-px flex-1 bg-danger" />
               </div>}
@@ -108,9 +115,9 @@ export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOp
         </header>
         <div className="space-y-2 p-2.5">
           {dayBlocks.map((block) => <div key={block.id} className="calendar-block rounded-lg px-3 py-2 text-sm">{block.title}<span className="ml-2 tabular-nums">{block.start <= startOfDay(day) && block.end >= addDays(startOfDay(day), 1) ? (pt ? 'Dia inteiro' : 'All day') : `${format(block.start, 'HH:mm')}–${format(block.end, 'HH:mm')}`}</span></div>)}
-          {dayEvents.map((event) => <button type="button" key={event.id} onClick={(e) => onOpen(event, e.currentTarget)} className={cn('flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-[filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', statusTone(event.status))} style={{ borderLeftWidth: 3, borderLeftColor: event.typeColor || undefined }}>
+          {dayEvents.map((event) => <button type="button" key={event.id} onClick={() => onOpen(event)} className={cn('flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-[filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', statusTone(event.status))} style={{ borderLeftWidth: 3, borderLeftColor: event.typeColor || undefined }}>
             <div className="w-11 shrink-0 font-display text-sm font-medium tabular-nums">{format(event.start, 'HH:mm')}</div>
-            <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{event.title}</div><div className="mt-0.5 truncate text-xs opacity-80">{event.person}, {event.type}</div></div>
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{event.title}</div><div className="mt-0.5 truncate text-xs opacity-80">{eventContext(event, locale).full}</div></div>
             <span className="shrink-0 text-xs font-semibold">{statusText(locale, event.status)}</span>
           </button>)}
           {!dayEvents.length && !dayBlocks.length && <p className="px-2 py-4 text-center text-sm text-muted">{pt ? 'Sem atendimentos neste dia.' : 'No appointments this day.'}</p>}
@@ -120,7 +127,7 @@ export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOp
   </>;
 }
 
-function EventBlock({ event, locale, canManage, onOpen, onResize }: { event: CalendarEvent; locale: Locale; canManage: boolean; onOpen: (event: CalendarEvent, trigger: HTMLElement) => void; onResize: (duration: number) => void }) {
+function EventBlock({ event, locale, canManage, onOpen, onResize }: { event: CalendarEvent; locale: Locale; canManage: boolean; onOpen: (event: CalendarEvent) => void; onResize: (duration: number) => void }) {
   const startOffset = eventMinutes(event.start) - START_HOUR * 60;
   const duration = Math.max(eventMinutes(event.end) - eventMinutes(event.start), 15);
   const [resizing, setResizing] = useState<{ y: number; duration: number } | null>(null);
@@ -143,10 +150,10 @@ function EventBlock({ event, locale, canManage, onOpen, onResize }: { event: Cal
   }
   return <article role="button" tabIndex={0} draggable={canManage}
     onDragStart={(e) => { if (canManage) e.dataTransfer.setData('text/calendar-event-id', event.id); }}
-    onClick={(click) => onOpen(event, click.currentTarget)}
-    onKeyDown={(key) => { if (key.key === 'Enter' || key.key === ' ') { key.preventDefault(); onOpen(event, key.currentTarget); } }}
+    onClick={() => onOpen(event)}
+    onKeyDown={(key) => { if (key.key === 'Enter' || key.key === ' ') { key.preventDefault(); onOpen(event); } }}
     aria-label={`${pt ? 'Detalhes:' : 'Details:'} ${event.title}, ${statusText(locale, event.status)}, ${format(event.start, 'HH:mm')}`}
-    title={`${event.title} — ${event.person}, ${statusText(locale, event.status)}${canManage ? (pt ? '. Arraste para reagendar.' : '. Drag to reschedule.') : ''}`}
+    title={`${event.title}, ${event.rawTitle ? `${event.person}, ` : ''}${statusText(locale, event.status)}${canManage ? (pt ? '. Arraste para reagendar.' : '. Drag to reschedule.') : ''}`}
     className={cn('group absolute inset-x-1 z-[2] overflow-hidden rounded-md border px-2 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.08)] transition-shadow duration-150 hover:z-10 hover:shadow-[0_4px_12px_-2px_hsl(var(--foreground)/0.18)] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', canManage && 'cursor-grab active:cursor-grabbing', compact ? 'flex items-center gap-1.5 py-0' : 'py-1.5', statusTone(event.status), resizing && 'z-10 ring-2 ring-focus')}
     style={{ top, height, borderLeftWidth: 3, borderLeftColor: event.typeColor || undefined }}>
     {compact ? <>
@@ -155,13 +162,14 @@ function EventBlock({ event, locale, canManage, onOpen, onResize }: { event: Cal
     </> : <>
       <span className="block truncate text-sm font-semibold leading-5">{event.title}</span>
       <span className="block truncate text-xs tabular-nums opacity-85">{format(event.start, 'HH:mm')}–{format(resizing ? new Date(event.start.getTime() + previewDuration * 60_000) : event.end, 'HH:mm')}</span>
-      {height >= 72 && <span className="mt-0.5 block truncate text-xs opacity-85">{event.person}</span>}
+      {height >= 72 && <span className="mt-0.5 block truncate text-xs opacity-85">{eventContext(event, locale).short}</span>}
       {height >= 92 && <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--dot)]" />{statusText(locale, event.status)}</span>}
     </>}
     {canManage && <button type="button" aria-label={pt ? 'Redimensionar duração' : 'Resize duration'} title={pt ? 'Arraste para alterar a duração' : 'Drag to change duration'}
       onClick={(click) => click.stopPropagation()}
       onPointerDown={(pointer) => { pointer.preventDefault(); pointer.stopPropagation(); pointer.currentTarget.setPointerCapture(pointer.pointerId); setPreviewDuration(duration); setResizing({ y: pointer.clientY, duration }); }}
       onPointerMove={onResizeMove}
+      onPointerCancel={() => setResizing(null)}
       onPointerUp={(pointer) => { pointer.stopPropagation(); onResizeEnd(); }}
       className="absolute inset-x-0 bottom-0 z-10 flex h-2 cursor-ns-resize justify-center opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
       <span aria-hidden="true" className="mt-0.5 h-0.5 w-6 rounded-full bg-current opacity-50" />
