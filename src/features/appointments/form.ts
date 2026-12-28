@@ -92,9 +92,11 @@ export function applyClient(form: AppointmentForm, value: { id: string; name: st
   return withSuggestedPrice({ ...form, clientId: value.id, clientName: value.name, title: staleTitle ? '' : form.title }, types, client);
 }
 
-export function newAppointmentForm(types: AppointmentTypeOption[]): AppointmentForm {
+/** `start` is the clicked "yyyy-MM-ddTHH:mm"; a day without a time stays empty, since the time must be chosen. */
+export function newAppointmentForm(types: AppointmentTypeOption[], start = ''): AppointmentForm {
   const standard = types.find((item) => item.is_default);
-  return standard ? applyService(EMPTY_APPOINTMENT_FORM, standard.id, types, null) : EMPTY_APPOINTMENT_FORM;
+  const form = standard ? applyService(EMPTY_APPOINTMENT_FORM, standard.id, types, null) : EMPTY_APPOINTMENT_FORM;
+  return start.length > 10 ? { ...form, startDateTime: start } : form;
 }
 
 /** Exactly what is stored; the baseline that edits are compared with. */

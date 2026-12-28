@@ -26,9 +26,11 @@ import {
 type OnsiteDay = { id: string; start_time: string; end_time: string; location: string };
 
 /** One form for both cases: with `appointment` it edits that record, without it creates a new one. */
-export function AppointmentFormDialog({ locale, appointmentTypes, clients: loadedClients, appointment, onClose, onSaved }: {
+export function AppointmentFormDialog({ locale, appointmentTypes, clients: loadedClients, appointment, start = '', onClose, onSaved }: {
   locale: Locale; appointmentTypes: AppointmentTypeOption[]; clients: ClientOption[] | null;
-  appointment?: EditableAppointment & { type: string }; onClose: () => void; onSaved: () => void;
+  appointment?: EditableAppointment & { type: string };
+  /** Day ("yyyy-MM-dd") or day and time ("yyyy-MM-ddTHH:mm") of a new appointment. */
+  start?: string; onClose: () => void; onSaved: () => void;
 }) {
   const pt = locale === 'pt-BR';
   const clients = loadedClients ?? [];
@@ -36,7 +38,7 @@ export function AppointmentFormDialog({ locale, appointmentTypes, clients: loade
   const [error, setError] = useState('');
   const [form, setForm] = useState<AppointmentForm>(() => appointment
     ? editAppointmentForm(appointment, appointmentTypes, clients.find((client) => client.id === appointment.clientId))
-    : newAppointmentForm(appointmentTypes));
+    : newAppointmentForm(appointmentTypes, start));
   const [onsite, setOnsite] = useState<{ date: string; failed?: boolean; days: OnsiteDay[] }>({ date: '', days: [] });
   const errorRef = useRef<HTMLDivElement>(null);
   const selectedClient = clients.find((client) => client.id === form.clientId) ?? null;
@@ -115,7 +117,8 @@ export function AppointmentFormDialog({ locale, appointmentTypes, clients: loade
               {inactiveType && <option value={inactiveType.id}>{inactiveType.name} {pt ? '(inativo)' : '(inactive)'}</option>}
             </Select>
           </Field>
-          <DatePicker mode="datetime" locale={locale} required disabled={pending} label={pt ? 'Data e hora' : 'Date and time'} value={form.startDateTime} onChange={(value) => update('startDateTime', value)} />
+          <DatePicker mode="datetime" locale={locale} required disabled={pending} label={pt ? 'Data e hora' : 'Date and time'} defaultDay={appointment ? undefined : start.slice(0, 10)}
+            hint={!appointment && start.length === 10 && !form.startDateTime ? (pt ? 'Falta escolher o horário.' : 'Choose the time.') : undefined} value={form.startDateTime} onChange={(value) => update('startDateTime', value)} />
           <Field label={pt ? 'Duração (minutos)' : 'Duration (minutes)'} required>
             <Input required type="number" min={15} max={480} value={form.duration || ''} onChange={(event) => update('duration', Number(event.target.value))} />
           </Field>

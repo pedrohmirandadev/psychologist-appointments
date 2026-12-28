@@ -9,9 +9,10 @@ import { CalendarTimeGrid } from './calendar-time-grid';
 import { addCalendarDays } from '@/features/calendar/ranges';
 import type { CalendarBlock, CalendarEvent, CalendarLocale, CalendarSlice } from '@/features/calendar/types';
 
-export function ContinuousWeeks({ pages, events, blocks, locale, canManage, onOpen, onSchedule, loading, fetching, failed, canLoadMore, paused, onLoadMore, onRetry }: {
+export function ContinuousWeeks({ pages, events, blocks, locale, canManage, onOpen, onCreate, onSchedule, loading, fetching, failed, canLoadMore, paused, onLoadMore, onRetry }: {
   pages: CalendarSlice[]; events: CalendarEvent[]; blocks: CalendarBlock[]; locale: CalendarLocale; canManage: boolean;
   onOpen: (event: CalendarEvent) => void;
+  onCreate?: (start: string) => void;
   onSchedule: (event: CalendarEvent, start: Date, duration: number) => Promise<void>;
   loading: boolean; fetching: boolean; failed: boolean; canLoadMore: boolean; paused: boolean;
   onLoadMore: () => void; onRetry: () => void;
@@ -42,7 +43,7 @@ export function ContinuousWeeks({ pages, events, blocks, locale, canManage, onOp
           <h2 id={`week-${startDate}`} className="font-display text-lg font-medium">{title}</h2>
           <span className="text-sm tabular-nums text-muted">{eventCount} {pt ? (eventCount === 1 ? 'atendimento' : 'atendimentos') : (eventCount === 1 ? 'appointment' : 'appointments')}</span>
         </header>
-        <CalendarTimeGrid days={days} events={events} blocks={blocks} locale={locale} canManage={canManage} onOpen={onOpen} onSchedule={onSchedule} />
+        <CalendarTimeGrid days={days} events={events} blocks={blocks} locale={locale} canManage={canManage} onOpen={onOpen} onCreate={onCreate} onSchedule={onSchedule} />
       </section>;
     })}
     {loading && <div role="status" className="flex min-h-64 items-center justify-center gap-3 rounded-xl border border-line bg-surface text-sm text-muted"><LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" />{pt ? 'Carregando as primeiras duas semanas…' : 'Loading the first two weeks…'}</div>}

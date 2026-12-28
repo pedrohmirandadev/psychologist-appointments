@@ -5,6 +5,7 @@ import { capitalize } from '@/lib/format';
 import { isActiveStatus, statusLabel, statusTone } from '@/lib/status';
 import { addDays, format, isSameDay, isToday, startOfDay } from 'date-fns';
 import { enUS, ptBR } from 'date-fns/locale';
+import { Plus } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { CalendarEvent, CalendarBlock, CalendarLocale as Locale } from '@/features/calendar/types';
@@ -13,6 +14,8 @@ const START_HOUR = 7;
 const END_HOUR = 21;
 const HOUR_HEIGHT = 64;
 const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, index) => START_HOUR + index);
+const SLOTS = HOURS.flatMap((hour) => [hour * 60, hour * 60 + 30]);
+const slotTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 function eventMinutes(date: Date) { return date.getHours() * 60 + date.getMinutes(); }
 /** Second line of an event. Without a written title, the title already names the client and service. */
 function eventContext(event: CalendarEvent, locale: Locale) {
@@ -34,9 +37,11 @@ function useNow() {
   return minute === null ? null : new Date(minute * 60_000);
 }
 
-export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOpen, onSchedule, view = 'week' }: {
+export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOpen, onCreate, onSchedule, view = 'week' }: {
   days: Date[]; events: CalendarEvent[]; blocks: CalendarBlock[]; locale: Locale; canManage: boolean;
   onOpen: (event: CalendarEvent) => void;
+  /** Receives "yyyy-MM-ddTHH:mm", or "yyyy-MM-dd" when only the day was chosen. */
+  onCreate?: (start: string) => void;
   onSchedule: (event: CalendarEvent, start: Date, duration: number) => Promise<void>;
   view?: 'day' | 'week';
 }) {
@@ -86,6 +91,12 @@ export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOp
               className={cn('relative border-l border-line', today && 'bg-primary/[0.03]')} style={{ height: HOUR_HEIGHT * HOURS.length }}>
               {HOURS.map((hour) => <div key={hour} aria-hidden="true" className={cn('absolute inset-x-0 border-t', hour === START_HOUR ? 'border-transparent' : 'border-line/70')} style={{ top: (hour - START_HOUR) * HOUR_HEIGHT }} />)}
               {HOURS.map((hour) => <div key={`h-${hour}`} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-line/40" style={{ top: (hour - START_HOUR) * HOUR_HEIGHT + HOUR_HEIGHT / 2 }} />)}
+              {/* Pointer shortcut under events and blocks; "Novo atendimento" is the keyboard and screen reader path. */}
+              {canManage && onCreate && SLOTS.map((minutes) => <button key={`s-${minutes}`} type="button" tabIndex={-1} aria-hidden="true"
+                title={`${pt ? 'Novo atendimento às' : 'New appointment at'} ${slotTime(minutes)}`} onClick={() => onCreate(`${format(day, 'yyyy-MM-dd')}T${slotTime(minutes)}`)}
+                className="group/slot absolute inset-x-0 flex cursor-pointer items-center gap-1 px-2 text-xs font-medium tabular-nums text-accent hover:bg-primary/10" style={{ top: (minutes / 60 - START_HOUR) * HOUR_HEIGHT, height: HOUR_HEIGHT / 2 }}>
+                <span className="hidden items-center gap-1 group-hover/slot:flex"><Plus className="h-3.5 w-3.5" />{slotTime(minutes)}</span>
+              </button>)}
               {getBlocks(day).map((block) => {
                 const windowStart = new Date(day); windowStart.setHours(START_HOUR, 0, 0, 0);
                 const windowEnd = new Date(day); windowEnd.setHours(END_HOUR, 0, 0, 0);
@@ -111,7 +122,11 @@ export function CalendarTimeGrid({ days, events, blocks, locale, canManage, onOp
       return <section key={day.toISOString()} className="overflow-hidden rounded-xl border border-line bg-surface">
         <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
           <h2 className={cn('text-sm font-semibold', isToday(day) && 'text-accent')}>{capitalize(format(day, pt ? "EEEE, d 'de' MMMM" : 'EEEE, MMMM d', { locale: dateLocale }))}</h2>
-          <span className="text-xs tabular-nums text-muted">{dayEvents.length ? `${dayEvents.length} ${pt ? (dayEvents.length === 1 ? 'sessão' : 'sessões') : (dayEvents.length === 1 ? 'session' : 'sessions')}` : ''}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="whitespace-nowrap text-xs tabular-nums text-muted">{dayEvents.length ? `${dayEvents.length} ${pt ? (dayEvents.length === 1 ? 'sessão' : 'sessões') : (dayEvents.length === 1 ? 'session' : 'sessions')}` : ''}</span>
+            {canManage && onCreate && <button type="button" onClick={() => onCreate(format(day, 'yyyy-MM-dd'))} aria-label={`${pt ? 'Novo atendimento em' : 'New appointment on'} ${format(day, pt ? "d 'de' MMMM" : 'MMMM d', { locale: dateLocale })}`}
+              className="-my-1 -mr-2 grid h-10 w-10 place-items-center rounded-lg text-accent hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><Plus aria-hidden="true" className="h-4 w-4" /></button>}
+          </div>
         </header>
         <div className="space-y-2 p-2.5">
           {dayBlocks.map((block) => <div key={block.id} className="calendar-block rounded-lg px-3 py-2 text-sm">{block.title}<span className="ml-2 tabular-nums">{block.start <= startOfDay(day) && block.end >= addDays(startOfDay(day), 1) ? (pt ? 'Dia inteiro' : 'All day') : `${format(block.start, 'HH:mm')}–${format(block.end, 'HH:mm')}`}</span></div>)}

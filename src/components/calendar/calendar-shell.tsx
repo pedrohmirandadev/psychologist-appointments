@@ -16,7 +16,7 @@ import { useAppointmentWorkspace } from '@/features/appointments/components/appo
 import { ConfirmDialog } from '@/features/appointments/components/confirm-dialog';
 import { addDays, addMonths, addWeeks, endOfMonth, format, isSameDay, isSameMonth, isToday, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { enUS, ptBR } from 'date-fns/locale';
-import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
@@ -68,6 +68,7 @@ function CalendarWorkspace({ locale, initialView = 'week', initialEvents = [], i
   const [personFilter, setPersonFilter] = useState('all');
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
+  const [creating, setCreating] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [scheduleError, setScheduleError] = useState('');
   const { clients, appointmentTypes, notify } = useAppointmentWorkspace();
@@ -131,6 +132,7 @@ function CalendarWorkspace({ locale, initialView = 'week', initialEvents = [], i
   function finish(message: string) {
     setSelected(null);
     setEditing(null);
+    setCreating('');
     setCancelling(false);
     announce(message);
   }
@@ -157,8 +159,10 @@ function CalendarWorkspace({ locale, initialView = 'week', initialEvents = [], i
           <h1 className="font-display text-2xl font-medium leading-tight sm:truncate sm:text-[1.75rem]">{title}</h1>
           <p className="mt-1 text-sm text-muted">{view === 'continuous'
             ? (pt ? 'Role a página para carregar mais duas semanas. Os totais consideram as semanas carregadas.' : 'Scroll to load two more weeks. Totals cover loaded weeks.')
-            : canManage ? (pt ? 'Selecione um atendimento para ver os detalhes. Arraste para reagendar.' : 'Select an appointment to see details. Drag to reschedule.')
-              : (pt ? 'Selecione um atendimento para ver os detalhes.' : 'Select an appointment to see its details.')}</p>
+            : canManage && view === 'month' ? (pt ? 'Clique em um dia para agendar ou em um atendimento para ver os detalhes.' : 'Click a day to book, or an appointment to see details.')
+              : canManage ? <><span className="hidden md:inline">{pt ? 'Clique em um horário livre para agendar ou em um atendimento para ver os detalhes. Arraste para reagendar.' : 'Click a free time to book, or an appointment to see details. Drag to reschedule.'}</span>
+                <span className="md:hidden">{pt ? 'Toque no + do dia para agendar ou em um atendimento para ver os detalhes.' : 'Tap + on a day to book, or an appointment to see details.'}</span></>
+                : (pt ? 'Selecione um atendimento para ver os detalhes.' : 'Select an appointment to see its details.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center rounded-lg border border-line bg-surface">
@@ -194,12 +198,12 @@ function CalendarWorkspace({ locale, initialView = 'week', initialEvents = [], i
       <Notice tone="danger" title={pt ? 'O horário não foi alterado' : 'The time was not changed'}
         action={<button type="button" onClick={() => setScheduleError('')} aria-label={pt ? 'Dispensar aviso' : 'Dismiss message'} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"><X className="h-4 w-4" /></button>}>{scheduleError}</Notice>
     </div>}
-    {view === 'continuous' ? <ContinuousWeeks pages={continuousPages} events={events} blocks={sourceBlocks} locale={locale} canManage={canManage} onOpen={setSelected} onSchedule={saveSchedule}
-      loading={continuous.isPending} fetching={continuous.isFetchingNextPage} failed={continuous.isError} canLoadMore={Boolean(continuous.hasNextPage)} paused={Boolean(selected || editing) || continuous.isRefetching}
+    {view === 'continuous' ? <ContinuousWeeks pages={continuousPages} events={events} blocks={sourceBlocks} locale={locale} canManage={canManage} onOpen={setSelected} onCreate={setCreating} onSchedule={saveSchedule}
+      loading={continuous.isPending} fetching={continuous.isFetchingNextPage} failed={continuous.isError} canLoadMore={Boolean(continuous.hasNextPage)} paused={Boolean(selected || editing || creating) || continuous.isRefetching}
       onLoadMore={() => { void continuous.fetchNextPage({ cancelRefetch: false }); }}
       onRetry={() => { if (continuous.isFetchNextPageError) void continuous.fetchNextPage({ cancelRefetch: false }); else void continuous.refetch(); }} />
-      : view === 'month' ? <MonthView days={days} cursor={cursor} locale={locale} getEvents={eventsOn} getBlocks={blocksOn} openEvent={setSelected} />
-        : <CalendarTimeGrid days={visibleDays} events={events} blocks={sourceBlocks} locale={locale} canManage={canManage} onOpen={setSelected} onSchedule={saveSchedule} view={view} />}
+      : view === 'month' ? <MonthView days={days} cursor={cursor} locale={locale} getEvents={eventsOn} getBlocks={blocksOn} openEvent={setSelected} onCreate={canManage ? setCreating : undefined} />
+        : <CalendarTimeGrid days={visibleDays} events={events} blocks={sourceBlocks} locale={locale} canManage={canManage} onOpen={setSelected} onCreate={setCreating} onSchedule={saveSchedule} view={view} />}
 
     {view !== 'continuous' && !events.length && !sourceBlocks.length && (
       <Card><CardContent>
@@ -218,6 +222,8 @@ function CalendarWorkspace({ locale, initialView = 'week', initialEvents = [], i
     </ConfirmDialog>}
     {editing && <AppointmentFormDialog locale={locale} appointment={editing} appointmentTypes={appointmentTypes} clients={clients}
       onClose={() => setEditing(null)} onSaved={() => finish(pt ? 'Alterações salvas.' : 'Changes saved.')} />}
+    {creating && <AppointmentFormDialog locale={locale} start={creating} appointmentTypes={appointmentTypes} clients={clients}
+      onClose={() => setCreating('')} onSaved={() => finish(pt ? 'Atendimento criado.' : 'Appointment created.')} />}
   </div>;
 }
 
@@ -229,7 +235,7 @@ function Counter({ label, value, status }: { label: string; value: number; statu
   </p>;
 }
 
-function MonthView({ days, cursor, locale, getEvents, getBlocks, openEvent }: { days: Date[]; cursor: Date; locale: Locale; getEvents: (day: Date) => CalendarEvent[]; getBlocks: (day: Date) => CalendarBlock[]; openEvent: (event: CalendarEvent) => void }) {
+function MonthView({ days, cursor, locale, getEvents, getBlocks, openEvent, onCreate }: { days: Date[]; cursor: Date; locale: Locale; getEvents: (day: Date) => CalendarEvent[]; getBlocks: (day: Date) => CalendarBlock[]; openEvent: (event: CalendarEvent) => void; onCreate?: (start: string) => void }) {
   const pt = locale === 'pt-BR';
   const weekLabels = pt ? ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return <Card className="overflow-hidden"><div className="overflow-x-auto"><div className="min-w-[760px]">
@@ -238,17 +244,23 @@ function MonthView({ days, cursor, locale, getEvents, getBlocks, openEvent }: { 
       const dayEvents = getEvents(day);
       const blocks = getBlocks(day);
       const outside = !isSameMonth(day, cursor);
-      return <div key={day.toISOString()} className={cn('min-h-32 border-b border-r border-line p-1.5 [&:nth-child(7n)]:border-r-0', outside && 'bg-raised/60')}>
+      return <div key={day.toISOString()} className={cn('group/day relative min-h-32 border-b border-r border-line p-1.5 [&:nth-child(7n)]:border-r-0', outside && 'bg-raised/60')}>
+        {/* Fills the cell under its content; the appointments keep their own clicks. */}
+        {onCreate && <button type="button" onClick={() => onCreate(format(day, 'yyyy-MM-dd'))} aria-label={`${pt ? 'Novo atendimento em' : 'New appointment on'} ${format(day, pt ? "d 'de' MMMM" : 'MMMM d', { locale: pt ? ptBR : enUS })}`}
+          className="absolute inset-0 flex items-start justify-end p-2.5 text-accent hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus">
+          <Plus aria-hidden="true" className="h-4 w-4 opacity-0 group-focus-within/day:opacity-100 group-hover/day:opacity-100" /></button>}
+        <div className="pointer-events-none relative">
         <div className={cn('mb-1 ml-1 mt-0.5 grid h-7 w-7 place-items-center rounded-full text-sm tabular-nums', isToday(day) ? 'bg-primary font-semibold text-primary-foreground' : outside ? 'text-muted/70' : 'font-medium')}>{format(day, 'd')}</div>
         <div className="space-y-1">
           {dayEvents.slice(0, 3).map((event) => <button key={event.id} onClick={() => openEvent(event)} type="button" aria-label={`${event.title}, ${statusLabel(event.status, locale)}, ${format(event.start, 'HH:mm')}`}
-            className={cn('flex w-full items-center gap-1.5 truncate rounded-md border px-1.5 py-1 text-left text-xs transition-[filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', statusTone(event.status))}
+            className={cn('pointer-events-auto flex w-full items-center gap-1.5 truncate rounded-md border px-1.5 py-1 text-left text-xs transition-[filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus', statusTone(event.status))}
             style={{ borderLeftWidth: 3, borderLeftColor: event.typeColor || undefined }}>
             <span className="shrink-0 font-semibold tabular-nums">{format(event.start, 'HH:mm')}</span>
             <span className="truncate">{event.title}</span>
           </button>)}
           {blocks.slice(0, 1).map((block) => <div key={block.id} className="calendar-block truncate rounded-md px-1.5 py-1 text-xs font-medium">{block.title}</div>)}
-          {dayEvents.length > 3 && <p className="px-1.5 text-xs font-medium text-muted">+{dayEvents.length - 3} {pt ? 'mais' : 'more'}</p>}
+          {dayEvents.length > 3 && <p className="pointer-events-auto px-1.5 text-xs font-medium text-muted">+{dayEvents.length - 3} {pt ? 'mais' : 'more'}</p>}
+        </div>
         </div>
       </div>;
     })}</div>
