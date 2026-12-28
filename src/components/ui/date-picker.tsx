@@ -15,6 +15,8 @@ export type DatePickerProps = {
   value?: string; defaultValue?: string; onChange?: (value: string) => void; onBlur?: () => void;
   /** Renders its own label/hint/error: do NOT wrap it in <Field>, whose <label> would forward clicks. */
   label: string; hint?: React.ReactNode; error?: string; required?: boolean; className?: string;
+  /** 'datetime' only: "yyyy-MM-dd" already filled in while the value is empty, so only the time is missing. */
+  defaultDay?: string;
   /** "yyyy-MM-dd" limits. */
   min?: string; max?: string;
   /** When set, submits the value through FormData / GET forms. */
@@ -25,7 +27,7 @@ export type DatePickerProps = {
  * A text field for typing plus a calendar popover. The visible field carries native validation; text that is
  * not yet a full valid date emits '' and blocks submission, like the native date inputs.
  */
-export function DatePicker({ mode, locale, value, defaultValue = '', onChange, onBlur, label, hint, error, required, className, min, max, name, disabled, autoFocus }: DatePickerProps) {
+export function DatePicker({ mode, locale, value, defaultValue = '', defaultDay, onChange, onBlur, label, hint, error, required, className, min, max, name, disabled, autoFocus }: DatePickerProps) {
   const pt = locale === 'pt-BR';
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -38,7 +40,7 @@ export function DatePicker({ mode, locale, value, defaultValue = '', onChange, o
   const current = value ?? internal;
   const [focused, setFocused] = useState(false);
   // Unfinished text, valid only for the value it produced: a change from outside discards it.
-  const [draft, setDraft] = useState<{ text: string; value: string } | null>(null);
+  const [draft, setDraft] = useState<{ text: string; value: string; untouched?: boolean } | null>(() => mode === 'datetime' && defaultDay && !current ? { text: `${editableText(defaultDay, locale)} `, value: '', untouched: true } : null);
   const [popover, setPopover] = useState<{ cursor: string; focusGrid: boolean } | null>(null);
   const [pendingTime, setPendingTime] = useState('');
   const open = popover !== null && !disabled;
@@ -56,7 +58,8 @@ export function DatePicker({ mode, locale, value, defaultValue = '', onChange, o
     min: pt ? `Use uma data a partir de ${limitText(min)}.` : `Use a date from ${limitText(min)}.`,
     max: pt ? `Use uma data até ${limitText(max)}.` : `Use a date up to ${limitText(max)}.`,
   }[problem];
-  const shownError = error || (!focused && !open ? problemText : '');
+  // A day that came filled in still blocks submission, but is not shown as a mistake before the person gets to it.
+  const shownError = error || (!focused && !open && !draft?.untouched ? problemText : '');
   const selection = useEditingSelection(inputRef, focused);
 
   // The day already typed or picked, even while the time is missing.
